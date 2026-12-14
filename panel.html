@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>生活看板</title>
+<style>
+  :root{
+    --ink:#101B26;
+    --ink-2:#4E5D6B;
+    --ink-3:#8A98A6;
+    --line:rgba(16,27,38,.06);
+    --a1:#2C6BA8; --a2:#5AA8E0;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased;}
+  html,body{margin:0;padding:0;height:100%;}
+  *{box-sizing:border-box;}
+  html,body{width:100%;height:100%;overflow:hidden;}
+  body{
+    width:100%;height:100%;overflow:hidden;color:var(--ink);position:relative;
+    font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(165deg,#FBFCFF 0%,#F0F5FB 46%,#E8EFF8 100%);
+    -webkit-user-select:none;user-select:none;
+  }
+  body::before{content:"";position:absolute;width:240px;height:240px;border-radius:50%;
+    left:-60px;top:-110px;background:rgba(90,168,224,.28);filter:blur(46px);pointer-events:none;}
+  body::after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;
+    right:-70px;bottom:-70px;background:rgba(255,170,140,.16);filter:blur(46px);pointer-events:none;}
+
+  .wrap{position:relative;z-index:1;padding:10px 11px 10px;height:100%;display:flex;flex-direction:column;gap:7px;overflow-y:auto;}
+  .wrap::-webkit-scrollbar{width:0;}
+
+  .top{display:flex;align-items:center;gap:6px;height:18px;-webkit-app-region:drag;}
+  .logo{width:15px;height:15px;flex:none;fill:none;stroke:var(--a1);stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round;}
+  .brand{font-size:12px;font-weight:650;}
+  /* 拖拽区会吃掉子元素的点击，按钮必须显式退出来（设置点不动就是栽在这） */
+  .iconbtn{width:20px;height:20px;padding:0;border:0;background:transparent;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;border-radius:5px;
+    -webkit-app-region:no-drag;}
+  .iconbtn svg{width:13px;height:13px;fill:none;stroke:var(--ink-3);stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round;}
+  .iconbtn:hover{background:rgba(47,111,168,.09);}
+  .iconbtn:hover svg{stroke:var(--a1);}
+  .spacer{flex:1}
+  .date{font-size:9px;color:var(--ink-3);letter-spacing:.5px;font-variant-numeric:tabular-nums;}
+  .win{display:flex;gap:8px;color:var(--ink-3);font-size:11px;line-height:1;cursor:pointer;
+    -webkit-app-region:no-drag;}
+  .win span{width:14px;text-align:center;}
+  .win span:hover{color:var(--ink-2);}
+
+  .big{padding:2px 2px 0;}
+  .big .n{font-size:44px;font-weight:720;letter-spacing:-2px;line-height:.92;font-variant-numeric:tabular-nums;
+    background:linear-gradient(180deg,#14354F 0%,#2A6296 90%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .big .s{display:flex;gap:10px;align-items:center;margin-top:5px;font-size:9.5px;color:var(--ink-3);}
+  .big .s b{color:var(--a1);font-weight:650;}
+  .big .s .sep{width:1px;height:8px;background:var(--line);}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;}
+  .cell{background:rgba(255,255,255,.78);border-radius:14px;padding:8px 9px 9px;
+    box-shadow:0 1px 0 rgba(255,255,255,.95) inset,0 6px 16px -13px rgba(20,45,70,.5);}
+  .cell .k{font-size:9px;color:var(--ink-3);}
+  .cell .v{font-size:15px;font-weight:680;margin-top:3px;letter-spacing:-.4px;font-variant-numeric:tabular-nums;}
+  .cell .v small{font-size:9px;font-weight:500;color:var(--ink-3);margin-left:1px;letter-spacing:0;}
+
+  .card{background:rgba(255,255,255,.76);border-radius:18px;padding:10px 13px 12px;
+    box-shadow:0 1px 0 rgba(255,255,255,.95) inset,0 8px 20px -15px rgba(20,45,70,.5);
+    transition:transform .18s cubic-bezier(.2,.8,.2,1);}
+  .card:hover{transform:translateY(-1.5px);}
+  .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+  .t{font-size:10px;font-weight:650;color:var(--ink-2);}
+  .meta{font-size:9px;color:var(--ink-3);font-variant-numeric:tabular-nums;}
+
+  .bar{height:5px;border-radius:99px;background:rgba(16,27,38,.07);overflow:hidden;}
+  .bar>i{display:block;height:100%;width:0;border-radius:99px;position:relative;overflow:hidden;
+    background:linear-gradient(90deg,var(--a2),var(--a1));box-shadow:0 0 10px rgba(44,107,168,.55);
+    transition:width .5s cubic-bezier(.2,.8,.2,1);}
+  .bar>i::after{content:"";position:absolute;inset:0;transform:translateX(-100%);
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);
+    animation:sheen 3s ease-in-out infinite;}
+  @keyframes sheen{0%,60%{transform:translateX(-100%)}100%{transform:translateX(240%)}}
+  .rowline{display:flex;align-items:center;justify-content:space-between;margin-top:9px;}
+
+  .btn{border:0;border-radius:10px;padding:7px 13px;font:inherit;font-size:11px;font-weight:650;color:#fff;cursor:pointer;
+    background:linear-gradient(180deg,#4E97D6,#2C6BA8);
+    box-shadow:0 6px 14px -9px rgba(44,107,168,.95),inset 0 1px 0 rgba(255,255,255,.3);
+    transition:transform .12s,filter .12s;}
+  .btn:hover{filter:brightness(1.07);} .btn:active{transform:scale(.96);}
+  .btn.ghost{background:rgba(255,255,255,.94);color:var(--ink-2);
+    box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 4px 12px -10px rgba(20,45,70,.6);}
+
+  .pomo{display:flex;align-items:center;justify-content:space-between;}
+  .clock{font-size:27px;font-weight:700;letter-spacing:-.8px;font-variant-numeric:tabular-nums;line-height:1;}
+  .clock small{font-size:9px;font-weight:500;color:var(--ink-3);margin-left:5px;}
+  .pbtns{display:flex;gap:5px;}
+
+  .crow{display:flex;align-items:baseline;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);}
+  .crow:last-child{border-bottom:0;padding-bottom:1px;}
+  .cd{font-size:11px;display:flex;align-items:center;gap:6px;}
+  .cd i{width:4px;height:4px;border-radius:50%;background:rgba(44,107,168,.32);display:block;}
+  .cd i.on{background:var(--a1);box-shadow:0 0 6px rgba(44,107,168,.85);}
+  .cd span{color:var(--ink-3);font-size:9px;font-variant-numeric:tabular-nums;}
+  .cs{font-size:10px;color:var(--ink-3);}
+  .cs.on{color:var(--a1);font-weight:650;}
+  .fade{opacity:.45;}
+
+  /* ---------- 板块设置面板 ---------- */
+  .sheet{position:absolute;inset:0;z-index:9;display:flex;align-items:flex-end;
+    background:rgba(20,42,62,.22);}
+  .sheet[hidden]{display:none;}   /* 不然 .sheet 的 display:flex 会盖掉 hidden */
+  .sheet-bd{width:100%;background:#fff;border-radius:14px 14px 0 0;
+    padding:12px 13px 12px;box-shadow:0 -10px 28px rgba(20,50,80,.14);
+    animation:up .18s ease-out;}
+  @keyframes up{from{transform:translateY(14px);opacity:.5}to{transform:none;opacity:1}}
+  .sheet-t{font-size:11px;font-weight:650;color:var(--ink-2);margin-bottom:5px;}
+  .srow{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:11.5px;}
+  .srow+.srow{border-top:1px solid var(--line);}
+  .srow .nm{flex:1;}
+  .srow .mv{width:20px;height:20px;border:0;background:transparent;color:var(--ink-3);
+    cursor:pointer;font-size:11px;line-height:1;border-radius:4px;}
+  .srow .mv:hover{background:rgba(47,111,168,.10);color:var(--a1);}
+  .srow input{accent-color:var(--a1);width:13px;height:13px;margin:0;}
+  .sheet-acts{display:flex;gap:8px;margin-top:11px;}
+  .sheet-acts .btn{flex:1;justify-content:center;}
+
+  /* ---------- 三级：小条 ---------- */
+  body.mini .wrap{padding:8px 12px;justify-content:center;gap:3px;overflow:hidden;}
+  body.mini .wrap>*:not(.top):not(.big){display:none !important;}
+  body.mini .big{display:flex;align-items:baseline;gap:8px;padding:0 1px;}
+  body.mini .big .n{font-size:24px;letter-spacing:-1px;}
+  body.mini .big .s{margin:0;font-size:8.5px;gap:6px;}
+  body.mini .date{display:none;}
+  body.mini #max{display:none;}
+
+  /* ---------- 一级：工作台（两列） ---------- */
+  body.work .wrap{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;
+    padding:12px 14px;overflow-y:auto;}
+  body.work .top,body.work .big,body.work .grid{grid-column:1/-1;}
+  body.work .big .n{font-size:52px;}
+  body.work .card{align-self:start;}
+  body.work #sec-today{grid-column:1/-1;}
+  #sec-recent{display:none;}
+  body.work #sec-recent{display:block;grid-column:1/-1;}
+  #recentRows .cs{max-width:74%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <!-- 图标来自 Lucide（ISC 许可，可商用）：fish / settings -->
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/>
+      <path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/>
+      <path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/>
+      <path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/>
+      <path d="m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98"/>
+    </svg>
+    <div class="brand">生活看板</div>
+    <button class="iconbtn" id="gear" title="设置">
+      <svg viewBox="0 0 24 24">
+        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    </button>
+    <div class="spacer"></div>
+    <div class="date" id="date">—</div>
+    <div class="win"><span id="max">▢</span><span id="min">—</span><span id="close">×</span></div>
+  </div>
+
+  <div class="big">
+    <div class="n" id="pts">—</div>
+    <div class="s">
+      <span>今 <b id="delta">+0</b></span><span class="sep"></span>
+      <span>失败 <b id="fails">0</b>/3</span><span class="sep"></span>
+      <span id="todaycap">今日</span>
+    </div>
+  </div>
+
+  <div class="grid" id="sec-data">
+    <div class="cell"><div class="k" id="sleepLabel">昨晚睡</div><div class="v" id="sleep">—</div></div>
+    <div class="cell"><div class="k">喝水</div><div class="v" id="cups">—<small>杯</small></div></div>
+    <div class="cell"><div class="k">番茄</div><div class="v" id="pomoN">0<small>个</small></div></div>
+  </div>
+
+  <div class="card" id="sec-water">
+    <div class="head"><div class="t">喝水</div><div class="meta" id="waterMeta">—</div></div>
+    <div class="bar"><i id="waterBar"></i></div>
+    <div class="rowline">
+      <button class="btn" id="drink">+ 200ml</button>
+      <div class="meta" id="waterLast">—</div>
+    </div>
+  </div>
+
+  <div class="card" id="sec-pomo">
+    <div class="head"><div class="t">番茄钟</div><div class="meta" id="pomoMeta">今天 0 个</div></div>
+    <div class="pomo">
+      <div class="clock" id="clock">25:00<small id="pomoState">待开始</small></div>
+      <div class="pbtns"><button class="btn" id="pomoGo">开始</button><button class="btn ghost" id="pomoReset">重置</button></div>
+    </div>
+  </div>
+
+  <div class="card" id="sec-today">
+    <div class="head"><div class="t">今天</div><div class="meta" id="todayMeta">—</div></div>
+    <div id="course"></div>
+  </div>
+
+  <div class="card" id="sec-recent">
+    <div class="head"><div class="t">最近记录</div><div class="meta" id="recentMeta">—</div></div>
+    <div id="recentRows"></div>
+  </div>
+
+  <!-- 板块设置：齿轮点开，勾选显示 / 上下调顺序，存在 localStorage -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet-bd">
+      <div class="sheet-t">板块</div>
+      <div id="secList"></div>
+      <div class="sheet-acts">
+        <button class="btn ghost" id="openBoard">打开大看板</button>
+        <button class="btn" id="sheetDone">完成</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const api = (p, opt) => fetch(p, opt).then(r => r.json()).catch(() => null);
+
+function fmtMin(sec){
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+function hm(s){
+  const p = String(s || '').replace('：', ':').split(':').map(Number);
+  return (p.length === 2 && p.every(x => !isNaN(x))) ? p[0] * 60 + p[1] : null;
+}
+function sleepMinutes(r){
+  if(!r || !r.sleep_at || !r.wake_at) return null;
+  const a = hm(r.sleep_at), b = hm(r.wake_at);
+  if(a === null || b === null) return null;
+  let d = b - a;
+  if(d < 0) d += 1440;
+  return (d > 0 && d < 20 * 60) ? d : null;
+}
+function escHtml(s){
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function ymdLocal(d){
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+    '-' + String(d.getDate()).padStart(2, '0');
+}
+function renderRecent(rows){
+  const box = $('#recentRows'), meta = $('#recentMeta');
+  if(!box) return;
+  const list = rows.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 5);
+  meta.textContent = '共 ' + rows.length + ' 条';
+  if(!list.length){
+    box.innerHTML = '<div class="crow"><div class="cd">还没有记录</div></div>';
+    return;
+  }
+  box.innerHTML = list.map(r => {
+    const d = sleepMinutes(r);
+    const sleepTxt = d === null ? '' : Math.floor(d / 60) + 'h' + String(d % 60).padStart(2, '0');
+    const note = String(r.note || '').replace(/\s+/g, ' ').trim();
+    let right = note ? escHtml(note) : (sleepTxt ? '睡了 ' + sleepTxt : '—');
+    if(note && sleepTxt) right = '睡 ' + sleepTxt + ' · ' + escHtml(note);
+    return '<div class="crow"><div class="cd"><i class="' + (d !== null ? 'on' : '') + '"></i>' +
+      escHtml((r.date || '').slice(5)) + '</div><div class="cs">' + right + '</div></div>';
+  }).join('');
+}
+
+/* ---------- 上下数据 ---------- */
+async function load(){
+  const [pt, wt, td, recs, pm] = await Promise.all([
+    api('/api/points'), api('/api/water'), api('/api/today'), api('/api/records'), api('/api/pomo')
+  ]);
+
+  if (pt){
+    $('#pts').textContent = (Math.round(pt.total * 10) / 10).toString();
+    $('#delta').textContent = '+' + (Math.round(pt.today * 10) / 10);
+    $('#fails').textContent = pt.fails;
+  }
+
+  if (pm && typeof pm.n === 'number' && pm.date === ymdLocal(new Date()) && pm.n > (pomo.count || 0)){
+    pomo.count = pm.n; pomoSave(); pomoRender();   // 跟其它窗口 / 重启前对齐
+  }
+
+  if (wt){
+    $('#cups').innerHTML = wt.cups + '<small>杯</small>';
+    $('#waterMeta').textContent = wt.cups + ' 杯 · ' + wt.ml + 'ml';
+    $('#waterBar').style.width = Math.min(100, wt.cups / 8 * 100) + '%';
+    $('#waterLast').textContent = wt.last ? ('上次 ' + wt.last) : '今天还没喝';
+  }
+
+  if (td){
+    const rows = [];
+    const push = (label, ok, text) => rows.push(
+      '<div class="crow"><div class="cd"><i class="' + (ok ? 'on' : '') + '"></i>' + label +
+      '</div><div class="cs ' + (ok ? 'on' : '') + '">' + text + '</div></div>');
+    push('饮食', (td.diet && td.diet.n > 0), (td.diet && td.diet.n) ? (td.diet.n + ' 条') : '还没记');
+    push('练歌', (td.sing && td.sing.min > 0), (td.sing && td.sing.min) ? (td.sing.min + ' 分钟') : '今天没练');
+    push('护肤', !!(td.skin && td.skin.todo), (td.skin && td.skin.slot) ? (td.skin.slot + '上') : '—');
+    push('运动', !!(td.train && td.train.done), (td.train && td.train.done) ? (td.train.label || '练过了') : '今天没练');
+    if (td.phone) push('手机', false, '免扣 ' + Math.floor(td.phone.free / 60) + ' 小时');
+    $('#course').innerHTML = rows.join('');
+    $('#todayMeta').textContent = new Date().toLocaleDateString('zh-CN', {month:'2-digit', day:'2-digit'});
+  }
+
+  // 「昨晚睡」只读生活记录里有睡眠时长的最新一条；不是昨晚就老实写「最近睡眠」
+  if (Array.isArray(recs)){
+    const slept = recs.filter(r => sleepMinutes(r) !== null)
+      .slice().sort((a, b) => a.date < b.date ? -1 : 1);
+    const last = slept.length ? slept[slept.length - 1] : null;
+    const lbl = $('#sleepLabel');
+    if (last){
+      const d = sleepMinutes(last);
+      $('#sleep').innerHTML = Math.floor(d / 60) + 'h' + String(d % 60).padStart(2, '0') + '<small>m</small>';
+      const t = new Date(), y = new Date();
+      y.setDate(y.getDate() - 1);
+      lbl.textContent = last.date === ymdLocal(t) ? '今天睡' : (last.date === ymdLocal(y) ? '昨晚睡' : '最近睡眠');
+      lbl.title = last.date + ' 的睡眠记录';
+    } else {
+      $('#sleep').innerHTML = '—';
+      lbl.textContent = '昨晚睡';
+      lbl.title = '生活记录里还没有睡眠数据';
+    }
+    renderRecent(recs);
+  }
+
+  const d = new Date();
+  $('#date').textContent = d.getFullYear() + '.' +
+    String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
+}
+
+/* ---------- 窗口按钮（pywebview 桥） ---------- */
+const bridge = () => (window.pywebview && window.pywebview.api) || null;
+$('#min').onclick   = () => { $('#sheet').hidden = true; const b = bridge(); if (b) b.minimize(); };
+$('#max').onclick   = () => {
+  $('#sheet').hidden = true;
+  const b = bridge(); if (!b) return;
+  document.body.classList.contains('work') ? b.restore() : b.workbench();
+};
+$('#close').onclick = () => { const b = bridge(); if (b) b.close(); };
+
+// 小条形态下点一下任意处（除了 ×）就回到看板
+document.addEventListener('mousedown', e => {
+  if (!document.body.classList.contains('mini')) return;
+  if (e.target.closest('#close')) return;
+  const b = bridge(); if (b) b.restore();
+});
+
+/* ---------- 拖动窗口 ----------
+   WebView2 不认 -webkit-app-region:drag。原来这里是「mousemove 里反复调
+   b.move_to()」——那是跨进程同步调用，鼠标一动就把 UI 线程堵死（实测表现为
+   光标变沙漏、点哪都没反应）。现在只在按下时通知 Python 一次，
+   剩下的由 Python 自己轮询鼠标位置直接 SetWindowPos，不经过 JS。 */
+const topEl = document.querySelector('.top');
+topEl.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  if (e.target.closest('button, .win, .iconbtn')) return;
+  const b = bridge(); if (!b) return;
+  b.begin_drag();
+});
+
+/* ---------- 板块设置 ---------- */
+const SECTIONS = [
+  {key:'data',  name:'数据三格'},
+  {key:'water', name:'喝水'},
+  {key:'pomo',  name:'番茄钟'},
+  {key:'today', name:'今天'},
+];
+const CFG_KEY = 'lifeboard.panel.sections';
+function cfgLoad(){
+  try{
+    const a = JSON.parse(localStorage[CFG_KEY] || 'null');
+    if (Array.isArray(a) && a.length){
+      const keys = a.map(x => x.key).filter(k => SECTIONS.some(s => s.key === k));
+      SECTIONS.forEach(s => { if (!keys.includes(s.key)) a.push({key:s.key, on:true}); });
+      return a;
+    }
+  }catch(e){}
+  return SECTIONS.map(s => ({key:s.key, on:true}));
+}
+function cfgSave(a){ localStorage[CFG_KEY] = JSON.stringify(a); }
+function applyCfg(){
+  const a = cfgLoad(), host = document.querySelector('.wrap');
+  a.forEach(x => {
+    const el = document.getElementById('sec-' + x.key);
+    if (!el) return;
+    el.style.display = x.on ? '' : 'none';
+    host.appendChild(el);          // 追加到末尾 = 按配置顺序重排
+  });
+  const recent = document.getElementById('sec-recent');
+  if (recent) host.appendChild(recent);   // 工作台专用，固定在最后，不参与板块排序
+}
+function renderSheet(){
+  const a = cfgLoad(), list = $('#secList');
+  list.innerHTML = '';
+  a.forEach((x, i) => {
+    const name = (SECTIONS.find(s => s.key === x.key) || {}).name || x.key;
+    const row = document.createElement('div');
+    row.className = 'srow';
+    row.innerHTML = '<input type="checkbox"' + (x.on ? ' checked' : '') + '>' +
+      '<span class="nm">' + name + '</span>' +
+      '<button class="mv" data-d="u">↑</button><button class="mv" data-d="d">↓</button>';
+    row.querySelector('input').onchange = ev => { a[i].on = ev.target.checked; cfgSave(a); applyCfg(); };
+    row.querySelectorAll('.mv').forEach(b => {
+      b.onclick = () => {
+        const j = b.dataset.d === 'u' ? i - 1 : i + 1;
+        if (j < 0 || j >= a.length) return;
+        [a[i], a[j]] = [a[j], a[i]];
+        cfgSave(a); applyCfg(); renderSheet();
+      };
+    });
+    list.appendChild(row);
+  });
+}
+$('#gear').onclick    = async () => {
+  const b = bridge();
+  // 小条形态下 .wrap 的子元素全被 CSS 隐藏，直接开面板会「隐形」；先回到看板再开
+  if (document.body.classList.contains('mini') && b) await b.restore();
+  renderSheet(); $('#sheet').hidden = false;
+};
+$('#sheetDone').onclick = () => { $('#sheet').hidden = true; };
+// 点遮罩（面板外的透明区）或按 Esc 也能关
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('#sheet').hidden = true; });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') $('#sheet').hidden = true; });
+$('#openBoard').onclick = () => { const b = bridge(); b ? b.open_board() : location.assign('/'); };
+
+/* ---------- 喝水 ---------- */
+$('#drink').onclick = async () => {
+  const r = await api('/api/water', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ml: 200})
+  });
+  if (r){
+    $('#cups').innerHTML = r.cups + '<small>杯</small>';
+    $('#waterMeta').textContent = r.cups + ' 杯 · ' + r.ml + 'ml';
+    $('#waterBar').style.width = Math.min(100, r.cups / 8 * 100) + '%';
+    $('#waterLast').textContent = '上次 ' + r.last;
+    const b = $('#drink'); b.style.transform = 'scale(.94)';
+    setTimeout(() => b.style.transform = '', 120);
+  }
+};
+
+/* ---------- 番茄钟（前端本地跑，状态存 localStorage） ---------- */
+const PKEY = 'lifeboard.pomo';
+let pomo = JSON.parse(localStorage.getItem(PKEY) || 'null') ||
+  {end: 0, left: 25 * 60, running: false, count: 0, day: ''};
+
+/* 到点响三声：AudioContext 在点「开始」时（用户手势里）先建好 */
+let audioCtx = null;
+function ensureAudio(){
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch(e){}
+}
+function chime(){
+  try {
+    if (!audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    [880, 1174.66, 1318.51].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      const at = t0 + i * 0.18;
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.18, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.36);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(at); o.stop(at + 0.4);
+    });
+  } catch(e){}
+}
+
+function pomoSave(){ localStorage.setItem(PKEY, JSON.stringify(pomo)); }
+function pomoRender(){
+  const left = pomo.running
+    ? Math.max(0, Math.round((pomo.end - Date.now()) / 1000))
+    : pomo.left;
+  $('#clock').innerHTML = fmtMin(left) + '<small id="pomoState">' +
+    (pomo.running ? '专注中' : (left === 25 * 60 ? '待开始' : '已暂停')) + '</small>';
+  $('#pomoGo').textContent = pomo.running ? '暂停' : (left === 25 * 60 ? '开始' : '继续');
+  $('#pomoMeta').textContent = '今天 ' + pomo.count + ' 个';
+  $('#pomoN').innerHTML = pomo.count + '<small>个</small>';
+}
+setInterval(() => {
+  if (!pomo.running) return;
+  const left = Math.round((pomo.end - Date.now()) / 1000);
+  if (left <= 0){
+    pomo.running = false; pomo.count += 1; pomo.left = 25 * 60; pomoSave();
+    chime();
+    api('/api/pomo', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})
+      .then(r => {
+        if (r && typeof r.n === 'number' && r.n > pomo.count){
+          pomo.count = r.n; pomoSave(); pomoRender();
+        }
+      });
+  }
+  pomoRender();
+}, 500);
+
+$('#pomoGo').onclick = () => {
+  ensureAudio();
+  if (pomo.running){
+    pomo.left = Math.max(0, Math.round((pomo.end - Date.now()) / 1000));
+    pomo.running = false;
+  } else {
+    pomo.end = Date.now() + pomo.left * 1000;
+    pomo.running = true;
+  }
+  pomoSave(); pomoRender();
+};
+$('#pomoReset').onclick = () => {
+  pomo.running = false; pomo.left = 25 * 60; pomoSave(); pomoRender();
+};
+
+/* 跨天重置计数 */
+const today = (d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+  '-' + String(d.getDate()).padStart(2, '0'))(new Date());
+if (pomo.day !== today){ pomo.day = today; pomo.count = 0; pomo.running = false; pomo.left = 25*60; pomoSave(); }
+
+applyCfg();                       // 先按保存的配置排好板块，再拉数据
+load();
+setInterval(load, 60000);
+pomoRender();
+</script>
+</body>
+</html>
