@@ -1,0 +1,32 @@
+# 运行数据 —— 永远不要提交
+生活记录.json
+data.js
+喝水记录.json
+番茄钟.json
+看板配置.json
+看板设置.json
+自定义板块.json
+睡眠效率.json
+学习.json
+学习-data.js
+饮食日志.json
+运动日志.json
+练歌日志.json
+积分/账本.json
+积分/规则.json
+积分/积分-data.js
+手机使用/*.json
+
+# 备份、缓存、临时文件
+*.bak-*
+*.log
+*.pyc
+__pycache__/
+.webview/
+.venv/
+_chrome_tmp/
+
+# 截图 / 预览图
+*.png
+*.jpg
+*.jpeg
